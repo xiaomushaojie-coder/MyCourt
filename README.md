@@ -1,12 +1,18 @@
 <p align="center"><img src="mac/MyCourt.svg" width="100" alt="MyCourt"></p>
 
-# MyCourt 1.0 ｜ 球场集锦剪辑
+# MyCourt 1.1 ｜ 球场集锦剪辑
 
 把一场篮球录像剪成按出手人分组的进球集锦。先在 Codex 里用 [court-highlights](.agents/skills/court-highlights/SKILL.md) 处理整场，再打开 MyCourt 选球、连播和导出。
 
-**每球 7 秒**，通常从进球前 5 秒开始，保留出网后 2 秒。接近原片首尾时会平移剪辑窗口。输出为 1920×1080、30 fps、H.264 视频和 AAC 双声道音频。原片没有声音时会补静音轨。
+**每球 7 秒**，通常从进球前 5 秒开始，保留出网后 2 秒。接近原片首尾时会平移剪辑窗口。导出可选横屏 1920×1080 或动态运镜竖屏 1080×1440，均为 30 fps、H.264 视频和 AAC 双声道音频。原片没有声音时会补静音轨。
 
 ## 界面预览
+
+### 1.1 新增 · 竖屏动态运镜
+
+选好进球，在底部选择「竖屏 3:4 · 动态运镜」，再点「导出视频」。镜头会尝试跟随出手人，出手后追球到篮筐，进球后再转回球员。下图从 21 球中选出了 7 球，共 49 秒。选球页仍预览横屏原片，竖屏效果在导出时生成。
+
+![MyCourt 选球页底部的画幅菜单，红框标出竖屏 3:4 动态运镜选项](screenshots/dynamic-framing.png)
 
 ### 主页 · 我的球局
 
@@ -35,7 +41,7 @@ xcode-select --install
 # 使用 Homebrew 安装命令行依赖
 brew install uv ffmpeg
 
-# 创建 Python 环境、获取模型并编译应用
+# 创建 Python 环境、安装依赖并编译应用
 bash setup.sh
 ```
 
@@ -76,7 +82,11 @@ bash setup.sh
 | 导出MP4 | 所有已选进球按原片时间合成一条 MP4 |
 | 按人导出MP4 | 每组一条 MP4，打包为 ZIP。选中的待确认球单独成组 |
 
-请选择任务和剪辑日志目录以外的目标位置。程序会保留同名文件，需要换名再导出。
+两种导出方式都支持「横屏 16:9」和「竖屏 3:4 · 动态运镜」。默认横屏，保留原构图。竖屏导出也会保留横屏高清缓存。在「全部」视图下点「选择全部」即可一次处理全场可选进球。
+
+竖屏仅在导出时处理所选片段，使用本机 Apple Vision、OpenCV 和 FFmpeg，不调用在线模型，不增加模型 token。导出比横屏耗时，目标盘需要留出临时视频空间。固定机位、橙色篮球效果较好。多人遮挡、穿搭相近或球路不清时可能跟错人，跟踪不足时会放宽取景或围绕篮筐推拉。竖屏裁切会损失部分细节。
+
+命令行 `court.py export TASK IDS mix|players PATH` 可在路径后加 `portrait` 导出竖屏，省略或写 `landscape` 导出横屏。请选择任务和剪辑日志目录以外的目标位置。程序会保留同名文件，需要换名再导出。
 
 ## 资料库与恢复
 
@@ -100,10 +110,12 @@ bash setup.sh
 mac/
   vision.py · vision_scan.py · review.py   任务入口、扫描、证据图和复核校验
   court.py · editlog.py · portraits.py    资料库、剪片、导出、日志和人物截图
+  reframe.py                              本地球路和人物跟踪、竖屏运镜
   PortraitDetector.swift                 使用 Apple Vision 定位人物
   main.swift · home.html · select.html    原生窗口、首页和选球页
   build.sh · Court.icns · MyCourt.svg     本机构建和图标
 tests/test_mycourt.py                     合成录像与独立资料库测试
+tests/test_reframe.py                     追球、回看、画面边界与导出格式测试
 setup.sh · requirements.txt               安装脚本和依赖版本
 ```
 
@@ -120,6 +132,6 @@ bash mac/build.sh
 
 ### 发布到 GitHub
 
-[.gitignore](.gitignore) 只放行项目源码、图标、文档、测试和上面两张界面截图。截图中可见真实球局画面和人物缩略图。原片、任务、剪辑日志、单独的人物图片、导出记录、本地资料、虚拟环境和编译生成的 App 都留在本机。新添源码目录时需同步更新放行规则。
+[.gitignore](.gitignore) 只放行项目源码、图标、文档、测试和上面三张界面截图。截图中可见真实球局画面和人物缩略图。原片、任务、剪辑日志、单独的人物图片、导出记录、本地资料、虚拟环境和编译生成的 App 都留在本机。新添源码目录时需同步更新放行规则。
 
 发布前用 `git diff --cached --name-only` 或 `git ls-files` 核对清单。分享源码时请从 Git 导出，避免直接压缩整个工作目录。源码包需保留隐藏目录 `.agents/`。

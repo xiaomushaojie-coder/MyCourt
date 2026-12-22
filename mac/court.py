@@ -131,11 +131,17 @@ def source(d):
     return src
 
 
+def clip_timing(part, r):
+    when = r["t"]
+    start = max(0, min(round(when * 30) / 30 - 5, part["duration"] - 7))
+    return start, when - start
+
+
 def encode(p, d, r):
     src = source(d)
     key = str(r["id"])
     cache = p / "缓存"
-    start = max(0, min(round(r["t"] * 30) / 30 - 5, d["duration"] - 7))
+    start, event = clip_timing(d, r)
     target = cache / (key + ".mp4")
     if not target.exists():
         with tempfile.TemporaryDirectory(dir=cache) as td:
@@ -220,7 +226,7 @@ def encode(p, d, r):
                 "-v",
                 "error",
                 "-ss",
-                str(max(0, min(6.8, r["t"] - start - 1.45))),
+                str(max(0, min(6.8, event - 1.45))),
                 "-i",
                 str(target),
                 "-frames:v",
@@ -387,13 +393,22 @@ def safe(s):
     return re.sub(r"[^\w.-]", "_", s)[:55].strip(".") or "集锦"
 
 
-def export(p, ids, mode, dest):
+def camera_views(p):
+    plan = p / "视觉复核" / "全场.json"
+    if plan.is_file() and not plan.is_symlink():
+        data = read(plan)
+        if data.get("task") == p.name:
+            return data.get("views", [])
+    return []
+
+
+def export(p, ids, mode, dest, framing="landscape"):
     d = read(p / "task.json")
     verify_rows(d)
     picks = [r for r in d["rows"] if r["id"] in ids and not r.get("excluded")]
     if not picks or len(picks) != len(ids):
         raise ValueError("所选片段不完整")
-    if mode not in ("players", "mix"):
+    if mode not in ("players", "mix") or framing not in ("landscape", "portrait"):
         raise ValueError("未知格式")
     dest = Path(dest).absolute()
     if (
@@ -404,12 +419,25 @@ def export(p, ids, mode, dest):
     ):
         raise ValueError("请另选任务目录以外的位置，勿覆盖原片")
 
-    def clip(r):
-        return p / "缓存" / f"{r['id']}.mp4"
-
     with tempfile.TemporaryDirectory(dir=dest.parent) as td:
         td = Path(td)
         final = td / "output"
+        cache = p / "缓存"
+        if framing == "portrait":
+            import reframe
+            from vision_scan import rim
+
+            views = camera_views(p)
+            for index, r in enumerate(picks, 1):
+                status(p, f"正在生成竖屏运镜  {index} / {len(picks)}")
+                centre = rim(views, r["t"]) if views else (960, 450)
+                _, event = clip_timing(d, r)
+                name = f"{r['id']}.mp4"
+                reframe.render(cache / name, td / name, event, centre)
+            cache = td
+
+        def clip(r):
+            return cache / f"{r['id']}.mp4"
 
         def movie(group):
             if len(group) == 1:
@@ -475,7 +503,8 @@ def export(p, ids, mode, dest):
         os.link(final, dest)
     with (p / "导出.jsonl").open("a") as f:
         f.write(
-            json.dumps({"time": time.time(), "path": str(dest), "ids": ids}, ensure_ascii=False)
+            json.dumps({"time": time.time(), "path": str(dest), "ids": ids,
+                        "framing": framing, "mode": mode}, ensure_ascii=False)
             + "\n"
         )
     editlog.save(p)
@@ -485,7 +514,7 @@ def export(p, ids, mode, dest):
 def main(args):
     if not args or args[0] in ("--help", "-h"):
         print(
-            "court.py list | sync-logs | build TASK | tag TASK IDS NAME | export TASK IDS mix|players PATH | save-log TASK | enable-log TASK | restore-log TASK VIDEO | relink TASK VIDEO"
+            "court.py list | sync-logs | build TASK | tag TASK IDS NAME | export TASK IDS mix|players PATH [landscape|portrait] | save-log TASK | enable-log TASK | restore-log TASK VIDEO | relink TASK VIDEO"
         )
         return
     name = args[0]
@@ -528,7 +557,7 @@ def main(args):
     if name == "tag":
         return tag(p, json.loads(args[2]), args[3])
     if name == "export":
-        return export(p, json.loads(args[2]), args[3], args[4])
+        return export(p, json.loads(args[2]), args[3], args[4], *args[5:])
     if name == "build":
         return build(p)
     raise ValueError("未知的资料库操作")

@@ -51,15 +51,21 @@ dialog::backdrop{background:#030405e8}video{background:black;width:100%;display:
 :root { --bg:#111516; --control-height:40px; background:var(--bg) }
 header { margin:0 0 12px; flex-wrap:nowrap }
 header h1 { margin:0; text-align:left; font-size:30px }
-header button, .bar button, #format, nav button { height:var(--control-height); padding:0 16px; line-height:normal }
+header button, .bar button, .bar select, nav button { height:var(--control-height); padding:0 16px; line-height:normal }
 #exportBtn { padding:0 20px }
-#format {
+.bar select {
   -webkit-appearance:none; appearance:none; width:150px; padding-right:36px;
   background-image:linear-gradient(45deg,transparent 48%,currentColor 49% 64%,transparent 65%),linear-gradient(135deg,transparent 36%,currentColor 37% 52%,transparent 53%);
   background-position:right 20px center,right 15px center;
   background-size:6px 7px; background-repeat:no-repeat
 }
-#format:hover { background-color:#384243 }
+#framing { width:203px }
+.bar select:hover { background-color:#384243 }
+@media(max-width:940px){
+  .bar { flex-direction:column; align-items:stretch }
+  .bar > .flex { justify-content:space-between }
+  main { padding-bottom:185px }
+}
 footer { background:var(--bg); border-top:1px solid var(--edge) }
 nav { position:sticky; top:0; z-index:3; background:var(--bg); isolation:isolate }
 nav::before { content:""; position:absolute; inset:-2px 0 0; background:var(--bg); z-index:-1; pointer-events:none }
@@ -92,6 +98,10 @@ nav::before { content:""; position:absolute; inset:-2px 0 0; background:var(--bg
 <footer><div class="bar">
 <div class="flex"><b id="count"></b><small id="duration"></small><button id="tag">分组 / 排除</button><button id="clear">清空</button></div>
 <div class="flex">
+<select id="framing" aria-label="导出画幅" title="竖屏会逐球计算动态运镜，预览仍为横屏">
+<option value="landscape">横屏 16:9</option>
+<option value="portrait">竖屏 3:4 · 动态运镜</option>
+</select>
 <select id="format" aria-label="导出方式">
 <option value="mix">导出MP4</option><option value="players">按人导出MP4</option></select>
 <button class="primary" id="exportBtn">导出视频 ↓</button></div>
@@ -143,12 +153,14 @@ function setGroup(part,include){
 $('combined').onclick=()=>show('picked')
 $('useMix').onclick=()=>{$('format').value='mix';show('picked')}
 $('format').onchange=()=>update()
+$('framing').onchange=()=>update()
 for(const k of ['all','review','picked'])$(k).onclick=()=>show(k)
 function update(){
  try{go('remember',GAME.id,{ids:[...chosen]})}catch{}
  const total=chosen.size
  $('count').textContent='已选 '+total+' 球　'+duration(total)
- $('duration').textContent=total?'约 '+Math.ceil(sum(selected().map(r=>r.bytes))/1e6)+' MB':'每球 7 秒　前 5 秒 / 后 2 秒'
+ $('duration').textContent=$('framing').value==='portrait'?'逐球运镜 · 1080 × 1440':
+   total?'约 '+Math.ceil(sum(selected().map(r=>r.bytes))/1e6)+' MB':'每球 7 秒　前 5 秒 / 后 2 秒'
  $('picked').textContent='已选 '+total
  $('batch').hidden=view==='picked'
  $('batch').textContent=shown.every(r=>chosen.has(r.id))?'移除本组':view==='all'?'选择全部':'选中本组'
@@ -260,7 +272,7 @@ deck.onkeydown=e=>{
 player.onended=()=>{if(cursor+1<shown.length)move(cursor+1);else $('status').textContent='连播结束 · 已选 '+chosen.size+' 球'}
 
 $('tag').onclick=()=>go('tag',GAME.id,{ids:[...chosen]})
-$('exportBtn').onclick=()=>go('export',GAME.id,{ids:selected().map(r=>r.id),format:$('format').value})
+$('exportBtn').onclick=()=>go('export',GAME.id,{ids:selected().map(r=>r.id),format:$('format').value,framing:$('framing').value})
 const sum = a=>a.reduce((n,k)=>n+k,0)
 if(!Object.keys(names).length)$('guide').textContent='勾选同一穿搭的进球，点下方「分组 / 排除」即可调整分组。'
 show(chosen.size?'picked':'all')

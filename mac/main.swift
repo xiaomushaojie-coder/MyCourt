@@ -384,9 +384,9 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
     }
   }
   func reveal(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-  func save(_ p: URL, _ ids: [Int], _ mode: String) {
+  func save(_ p: URL, _ ids: [Int], _ mode: String, _ framing: String) {
     guard let data = p.sub("task.json").obj, let date = data["date"] as? String,
-      ["players", "mix"].contains(mode)
+      ["players", "mix"].contains(mode), ["landscape", "portrait"].contains(framing)
     else { return }
     let sel = visible(data).filter { ids.contains($0["id"] as? Int ?? -1) }
     let groups = Set(sel.map { ($0["check"] as? Bool == true) ? "?" : ($0["g"] as? String ?? "?") })
@@ -394,8 +394,9 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
       (groups.count == 1 ? (data["names"] as? [String: String])?[groups.first!] : nil) ?? "进球集锦"
     let panel = NSSavePanel()
     panel.allowedContentTypes = mode == "mix" ? [.mpeg4Movie] : [.zip]
+    let suffix = framing == "portrait" ? "-竖屏运镜" : ""
     panel.nameFieldStringValue =
-      "\(date)-\(who.replacingOccurrences(of:"/",with:"-"))-\(ids.count)球."
+      "\(date)-\(who.replacingOccurrences(of:"/",with:"-"))-\(ids.count)球\(suffix)."
       + (mode == "mix" ? "mp4" : "zip")
     panel.directoryURL = fm.homeDirectoryForCurrentUser.sub("Movies")
     guard panel.runModal() == .OK, let dest = panel.url else { return }
@@ -403,7 +404,9 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
       notice("已存在同名文件", "请换个文件名，保留现有成片。")
       return
     }
-    run(["export", p.lastPathComponent, json(ids), mode, dest.path], p) { _ in self.reveal(dest) }
+    run(["export", p.lastPathComponent, json(ids), mode, dest.path, framing], p) { _ in
+      self.reveal(dest)
+    }
   }
   func tag(_ p: URL, _ ids: [Int]) {
     let a = NSAlert()
@@ -542,7 +545,9 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
         return
       }
       guard !ids.isEmpty else { return }
-      if act == "export" { save(p, ids, m["format"] as? String ?? "") }
+      if act == "export" {
+        save(p, ids, m["format"] as? String ?? "", m["framing"] as? String ?? "landscape")
+      }
       if act == "tag" { tag(p, ids) }
       return
     }
@@ -660,6 +665,7 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
           portraits:[...document.querySelectorAll('#shirts img')].filter(i=>i.naturalWidth===224&&i.naturalHeight===320).length,
           groups:document.querySelectorAll('#shirts img').length,
           formats:[...document.querySelectorAll('#format option')].map(o=>o.text),
+          framing:[...document.querySelectorAll('#framing option')].map(o=>o.text),
           controls:[...document.querySelectorAll('footer button,footer select')].map(b=>[b.id,b.offsetHeight]),
           back:document.querySelector('header button').innerText,
           background:getComputedStyle(document.body).backgroundColor})

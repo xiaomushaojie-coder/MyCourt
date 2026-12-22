@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=1.0
+version=1.1
 name="MyCourt｜球场集锦剪辑.app"
 stage=$(mktemp -d "$PWD/.mycourt-build.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
